@@ -19,65 +19,44 @@ for block in d.split("\n\n"):
     boards.append(np.array(board))
 
 # wrap astar in a helper to measure distances
-# note! not keeping track of robot-robot collisions
 def astar(start, target, field):
-    def h(start, end):
+    def h(start_, end_):
         # Manhattan heuristic
-        return abs(end[1] - start[1]) + abs(end[0] - start[0])
-
-    def find_neighbors(pos):
-        found = []
-        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            ind = (pos[0] + d[0], pos[1] + d[1])
-            if field[ind[0]][ind[1]] != barrier:
-                found.append(ind)
-        return found
+        return abs(end_[1] - start_[1]) + abs(end_[0] - start_[0])
 
     q = PriorityQueue()
-    q.put((0 + h(start, target), start, []))  # use (priority, pos, history) tuples
-
+    q.put((0 + h(start, target), start))  # use (priority, pos) tuples
     visited = set()
-    while True:
+    while q.qsize():
         # pick a node to move forward!
-        f, node, history = q.get(timeout=0)  # will fail if empty
+        f, node = q.get()
 
         # see if we're finished
         if node == target:
             return f
 
         # find the neighbors and update their f values
-        neighbors = find_neighbors(node)
         g = f - h(node, target)  # path taken so far
-        for n_ in neighbors:
-            if n_ in visited:
-                continue
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n_ = (node[0] + d[0], node[1] + d[1])
+            if field[n_] != barrier and n_ not in visited:
+                f = g + 1 + h(n_, target)
+                q.put((f, n_))
+                visited.add(n_)
+    assert RuntimeError("no solution found!")
 
-            f = g + 1 + h(n_, target)
-            q.put((f, n_, history+[node,]))
-            visited.add(n_)
 
-tot = 1
 # loop over the boards and multiply together the steps needed
+tot = 1
 for board in boards:
     # find the robots and shelters for this board
     robots = [(int(i), int(j)) for i, j in zip(*np.where(board == robot))]
     shelters = [(int(i), int(j)) for i, j in zip(*np.where(board == shelter))]
-    step_list = []
-    # now try all combinations of robots and shelters by varying
-    # the order of the shelters. each robot lives in an isolated cell.
-    for s_order in itertools.permutations(shelters):
-        steps = 0
-        ok = True
-        for r, s in zip(robots, s_order):
-            try:
-                steps += astar(r, s, board)
-            except:
-                # this s_order doesn't work, so bail
-                ok = False
-                break
-        if ok:
-            step_list.append(steps)
-            break
-    tot *= min(step_list)
+    # the robots are conveniently laid out, so we don't have to search
+    # over all combinations of robots and shelters.
+    steps = 0
+    for r, s in zip(robots, shelters):
+        steps += astar(r, s, board)
+    tot *= steps
 
 assert tot == 45048213504
