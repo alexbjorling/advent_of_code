@@ -10,6 +10,32 @@ board = np.array(board, dtype=np.uint8)
 # Pad it with # (blocks) to make the edges easier
 padded_board = np.pad(board, 1, constant_values=ord("#"))
 
+# Helper to find which connections a central square could have
+def possible_connections(surr_3x3):
+    l = surr_3x3[1, 0] in [ord("-"), ord("F"), ord("L"), ord(".")]
+    r = surr_3x3[1, 2] in [ord("-"), ord("7"), ord("J"), ord(".")]
+    u = surr_3x3[0, 1] in [ord("|"), ord("7"), ord("F"), ord(".")]
+    d = surr_3x3[2, 1] in [ord("|"), ord("L"), ord("J"), ord(".")]
+    return l, r, u, d
+
+# Helper to find which connections a central square must have
+def necessary_connections(surr_3x3):
+    l = surr_3x3[1, 0] in [ord("-"), ord("F"), ord("L")]
+    r = surr_3x3[1, 2] in [ord("-"), ord("7"), ord("J")]
+    u = surr_3x3[0, 1] in [ord("|"), ord("7"), ord("F")]
+    d = surr_3x3[2, 1] in [ord("|"), ord("L"), ord("J")]
+    return l, r, u, d
+
+# If a square has two neighbors out of (l, r, u, d), which circuit is it?
+two_connections_map = {
+    (1, 1, 0, 0): ord("-"),
+    (1, 0, 1, 0): ord("J"),
+    (1, 0, 0, 1): ord("7"),
+    (0, 1, 1, 0): ord("L"),
+    (0, 1, 0, 1): ord("F"),
+    (0, 0, 1, 1): ord("|"),
+}
+
 # Helper to fill in the squares can be filled in one step. Run
 # iteratively until nothing changes. Fills in place and returns
 # the number of fills.
@@ -22,48 +48,16 @@ def fill(board):
             if board[i, j] != ord("."):
                 continue
             surr = board[i-1:i+2, j-1:j+2]
-            # check for NECESSARY connectivity left, right, up, down
-            l = surr[1, 0] in [ord("-"), ord("F"), ord("L")]
-            r = surr[1, 2] in [ord("-"), ord("7"), ord("J")]
-            u = surr[0, 1] in [ord("|"), ord("7"), ord("F")]
-            d = surr[2, 1] in [ord("|"), ord("L"), ord("J")]
+            # check for NECESSARY connectivity (actual connections on neighbors)
+            l, r, u, d = necessary_connections(surr)
             if (l + r + u + d) == 2:
                 filled += 1
-                if l and r:
-                    board[i, j] = ord("-")
-                elif l and u:
-                    board[i, j] = ord("J")
-                elif l and d:
-                    board[i, j] = ord("7")
-                elif u and r:
-                    board[i, j] = ord("L")
-                elif u and d:
-                    board[i, j] = ord("|")
-                elif r and d:
-                    board[i, j] = ord("F")
-                else:
-                    RuntimeError("should not end up here")
-            # check for POSSIBLE connectivity left, right, up, down
-            l = surr[1, 0] in [ord("-"), ord("F"), ord("L"), ord(".")]
-            r = surr[1, 2] in [ord("-"), ord("7"), ord("J"), ord(".")]
-            u = surr[0, 1] in [ord("|"), ord("7"), ord("F"), ord(".")]
-            d = surr[2, 1] in [ord("|"), ord("L"), ord("J"), ord(".")]
+                board[i, j] = two_connections_map[(l, r, u, d)]
+            # check for POSSIBLE connectivity (possible connections on neighbors, including unknowns)
+            l, r, u, d = possible_connections(surr)
             if (l + r + u + d) == 2:
                 filled += 1
-                if l and r:
-                    board[i, j] = ord("-")
-                elif l and u:
-                    board[i, j] = ord("J")
-                elif l and d:
-                    board[i, j] = ord("7")
-                elif u and r:
-                    board[i, j] = ord("L")
-                elif u and d:
-                    board[i, j] = ord("|")
-                elif r and d:
-                    board[i, j] = ord("F")
-                else:
-                    RuntimeError("should not end up here")
+                board[i, j] = two_connections_map[(l, r, u, d)]
             elif (l + r + u + d) == 1:
                 filled += 1
                 board[i, j] = ord("#")
